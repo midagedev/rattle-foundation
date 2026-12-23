@@ -63,7 +63,7 @@ pub from Rattle.flat.crate.invariants.Dispatch.Plan {𝓁} use
     dispatch-plan-has_long_chain, dispatch-plan-impl-Plan-count_up,
     dispatch-plan-impl-Plan-label_tests, dispatch-plan-impl-Plan-make,
     dispatch-plan-impl-Plan-search, dispatch-plan-is_long, dispatch-plan-jump_count,
-    dispatch-plan-leads_nowhere, dispatch-plan-most_tests
+    dispatch-plan-leads_nowhere, dispatch-plan-mark_tests, dispatch-plan-most_tests
 pub from Rattle.flat.crate.invariants.Emit.Accesses {𝓁} use emit-accesses-copy_first
 pub from Rattle.flat.crate.invariants.Emit {𝓁} use emit-impl-Emitter-a-run
 pub from Rattle.flat.crate.invariants.Emit.Frame {𝓁} use emit-frame-all_may_wait

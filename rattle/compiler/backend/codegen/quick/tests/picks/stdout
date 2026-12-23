@@ -12,4 +12,7 @@ unknown: true
 unknown: 0
 division: true
 division: 0
+long: true
+long: 1
+long, comparisons: 0
 declined: 0

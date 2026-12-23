@@ -3,7 +3,8 @@
 
 //! Compiles programs whose branches pick a value by the flat backend, into the folder that the
 //! argument names. One aborts unless its results add up to what this program works out. It also
-//! prints how many conditional moves each has.
+//! prints how many conditional moves each has, and how many comparisons with a constant the long
+//! match has.
 
 use base::ItemId;
 use layout::Layouts;
@@ -44,9 +45,14 @@ enum Case {
     Unknown,
     /// An arm may not run when the test fails.
     Division,
+    /// It has enough keys for a binary search, which needs the branches.
+    Long,
 }
 
-const CASES: [(&str, Case); 7] = [
+const LONG: [(u64, u64); 9] =
+    [(0, 9), (1, 4), (2, 7), (3, 1), (4, 8), (5, 2), (7, 6), (8, 3), (9, 5)];
+
+const CASES: [(&str, Case); 8] = [
     ("diamond", Case::Diamond),
     ("triangle", Case::Triangle),
     ("chain", Case::Chain),
@@ -54,6 +60,7 @@ const CASES: [(&str, Case); 7] = [
     ("else_if", Case::ElseIf),
     ("unknown", Case::Unknown),
     ("division", Case::Division),
+    ("long", Case::Long),
 ];
 
 fn expected(case: Case, x: u64, y: u64) -> u64 {
@@ -75,6 +82,7 @@ fn expected(case: Case, x: u64, y: u64) -> u64 {
         Case::Unknown => x,
         Case::Division if y == 0 => 0,
         Case::Division => x / y,
+        Case::Long => LONG.iter().find(|it| it.0 == x).map_or(0, |it| it.1),
     }
 }
 
@@ -83,6 +91,7 @@ struct Flat {
     backend: flat::Backend,
     declined: u64,
     moves: u64,
+    comparisons: u64,
 }
 
 impl Backend for Flat {
@@ -98,6 +107,10 @@ impl Backend for Flat {
         if let (Some(it), true) = (&compiled, id == ItemId::root("subject")) {
             let is_move = |bytes: &&[u8]| bytes[0] == 0x0F && bytes[1] & 0xF0 == 0x40;
             self.moves = it.code.bytes().windows(2).filter(is_move).count() as u64;
+            let is_comparison = |bytes: &&[u8]| {
+                bytes[0] & 0xF0 == 0x40 && matches!(bytes[1], 0x81 | 0x83) && bytes[2] >= 0xF8
+            };
+            self.comparisons = it.code.bytes().windows(3).filter(is_comparison).count() as u64;
         }
         compiled
     }
@@ -184,6 +197,14 @@ fn picking(case: Case) -> BodyBuf {
             let quotient = Rvalue::Binary(Div(Strict), WORD, Copy(0), Copy(1));
             choice(is_zero, sets_to(number(0)), sets(quotient))
         }
+        Case::Long => {
+            let (mut body, mut arms) = (BodyBuf::new(), ArmBuf::new());
+            for (key, value) in LONG {
+                arms.push_arm(List::new(&[key as u128]), &mut sets_to(number(value)));
+            }
+            body.push_switch(Copy(0), &mut arms, &mut sets_to(number(0)));
+            body
+        }
     }
 }
 
@@ -225,10 +246,12 @@ fn main() {
         backend: flat::Backend::new(),
         declined: 0,
         moves: 0,
+        comparisons: 0,
     };
     for (name, case) in CASES {
         save(name, executable(&program(case), true, &mut flat));
         println!("{}: {}", name, flat.moves);
     }
+    println!("long, comparisons: {}", flat.comparisons);
     println!("declined: {}", flat.declined);
 }

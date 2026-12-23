@@ -580,6 +580,15 @@ files:
   - {"path": "rattle/compiler/backend/codegen/common/graph/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/passes/columns/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/backend/codegen/quick/ir/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/README.md", "change": "edited", "why": "Say so of the thread pass (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/proofs/Invariants.antt", "change": "edited", "why": "Name the invariant of `mark_tests` (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/proofs/Invariants/Dispatch/Plan.antt", "change": "edited", "why": "The invariant of `mark_tests` (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/specs/Threading.antt", "change": "edited", "why": "`CanSearch` has the length of the new table `are_searched` (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/src/dispatch.rt", "change": "edited", "why": "Export `mark_tests` (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/src/improve/thread/plan.rt", "change": "edited", "why": "No conditional moves for the tests of a chain that gets a binary search (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/tests/picks/src/main.rt", "change": "edited", "why": "A match of nine keys, and its comparisons (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/tests/picks/stdout", "change": "edited", "why": "A match of nine keys, and its comparisons (#344)"}
+  - {"path": "rattle/third_party/llvm/compiler/backend/codegen/quick/src/dispatch/plan.rt", "change": "edited", "why": "`mark_tests` marks the tests of a long chain (#344)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/passes/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/backend/codegen/common/words/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/lowering/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}

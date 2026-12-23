@@ -654,6 +654,26 @@ fn is_long(b: &Builder, places: &Table<u32>, start: u32) -> bool
     false
 }
 
+/// Marks the tests of the chain that starts here, if it is long enough for a search.
+pub fn mark_tests(b: &Builder, places: &Table<u32>, are_tests: &mut Table<bool>, start: u32)
+    requires {
+        IsIndexed b.now
+        × (length places.now ≡ length b.now.targets)
+        × (length are_tests.old ≡ length b.now.ops)
+        × (start < length b.now.ops)
+    }
+    ensures { length are_tests.new ≡ length are_tests.old }
+{
+    if !is_long(b, places, start) {
+        return;
+    }
+    let (first, mut position) = (b.at(start), start);
+    while let Some(next) = next_in_chain(b, places, first, position) {
+        are_tests.put(position, true);
+        position = next;
+    }
+}
+
 /// The keys up to the chain's last label, and that label. The chain ends where other code joins, or an
 /// earlier chain has been.
 fn cases(

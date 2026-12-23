@@ -15,7 +15,7 @@ use super::lives::Lives;
 use super::picks::{Ahead, Picks, first_set, has_candidate};
 use super::walk::{Walk, is_simple, is_still, later, place_after};
 use crate::builder::Builder;
-use crate::dispatch::Plan;
+use crate::dispatch::{Plan, mark_tests};
 use crate::improve::dead_ends::DeadEnds;
 use crate::table::Table;
 use flat_ir::*;
@@ -61,6 +61,8 @@ pub struct Search {
     hoists: Table<(Label, u32)>,
     /// The variables on which a later test depends.
     are_tested: Table<bool>,
+    /// The operations of chains that get a binary search later, which need their branches.
+    are_searched: Table<bool>,
     pub picks: Picks,
     /// The end of the latest span for which conditional moves stand, or `NONE` if none may.
     pub picked_to: u32,
@@ -92,6 +94,7 @@ impl Search {
             are_dropped: Table::new(),
             hoists: Table::new(),
             are_tested: Table::new(),
+            are_searched: Table::new(),
             picks: Picks::new(),
             picked_to: 0,
             ways: 0,
@@ -161,6 +164,7 @@ impl Search {
         self.are_inside.fill(b.position() + 1, false);
         self.are_dropped.fill(b.position(), false);
         self.hoists.fill(b.position(), (NONE, 0));
+        self.are_searched.fill(b.position(), false);
         self.picks.begin(b);
         self.picked_to = if may_pick { 0 } else { NONE };
         self.ways = 0;
@@ -206,6 +210,9 @@ impl Search {
         requires { CanSearch b.now self.old × (start < length b.now.ops) }
         ensures { CanSearch b.now self.new }
     {
+        if self.is_searched(b, start) {
+            return false;
+        }
         let Some(set) = first_set(b, start) else {
             return false;
         };
@@ -215,6 +222,17 @@ impl Search {
         let end = self.picks.pick(b, &mut self.plan, &self.lives, start, set);
         self.picked_to = self.picked_to.max(end);
         end > 0
+    }
+
+    /// A chain's first test comes first, and marks the others.
+    fn is_searched(&mut self, b: &Builder, start: u32) -> bool
+        requires { CanSearch b.now self.old × (start < length b.now.ops) }
+        ensures { CanSearch b.now self.new }
+    {
+        if !self.are_searched.item(start) {
+            mark_tests(b, &self.plan.places, &mut self.are_searched, start);
+        }
+        self.are_searched.item(start)
     }
 
     fn bypass(&mut self, b: &Builder, walk: &mut Walk, start: u32) -> bool

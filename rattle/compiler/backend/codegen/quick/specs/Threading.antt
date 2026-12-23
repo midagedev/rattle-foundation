@@ -211,6 +211,7 @@ mod _ (b : Builder) (search : Search) where
   CanSearch =
       CanVerify
       × ((length search.hoists ≡ length b.ops) × (length search.are_tested ≡ length b.variables))
+      × (length search.are_searched ≡ length b.ops)
       × (length b.ops ≤ length search.picks.notes)
       × IsWithin search.plan 8
 

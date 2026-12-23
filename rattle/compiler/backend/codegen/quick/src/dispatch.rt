@@ -23,7 +23,7 @@ use crate::table::Table;
 pub use check::has_room;
 use flat_ir::*;
 use limits::{FEWEST_SEARCHED_KEYS, FEWEST_SHARED_KEYS};
-pub use plan::{Head, Plan};
+pub use plan::{Head, Plan, mark_tests};
 
 #[derive(Drop)]
 pub struct Dispatcher {
