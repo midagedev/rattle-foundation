@@ -13,6 +13,7 @@ pub mod Aware
 pub mod Open
 pub mod Cells
 pub mod Choices
+pub mod Lookups
 pub mod Sets
 pub mod Deciding
 pub mod Dispatching

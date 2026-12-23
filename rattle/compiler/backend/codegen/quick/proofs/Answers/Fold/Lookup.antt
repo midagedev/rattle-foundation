@@ -1,0 +1,243 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod Lookup {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌%◌, ◌+◌, ◌<◌, ◌^◌, ◌≤◌
+use Rattle.flat.crate.needs {𝓁} as goal
+from Rattle.flat.specs.Internal.Fine use IsSide
+from Rattle.flat.specs.Lemmas.Fine.Adding use makes_after, side_stays
+from Rattle.flat.specs.Lemmas.Folds.Keeping use Pushed, has_after, in_program, keeps_then
+from Rattle.flat.specs.Lemmas.Folds.Looking use
+    holds_either, holds_one, looks_up, makes_below, moves_down, next_past, unpacks
+from Rattle.flat.specs.Lookups use ends, goes, next, word_for
+from Rattle.flat_rules.specs.Lemmas.Giving use has_any, has_the_last
+use Rattle.goal_lemmas.specs.Loops as loops
+from RattleLemmas.Proofs.Options use IfSome_weaken
+from native.Bool use eqb, leb
+from std.Bool use cond, false, true
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+
+pub fold-lookup-look_up-returns-clause-meaning :
+    goal.fold-lookup-look_up-returns-clause-meaning-goal
+fold-lookup-look_up-returns-clause-meaning known = λ it has has_rest.
+    let old = known.args.b.old in
+    let value = known.args.it.value in
+    let word = known.word_for-word.result in
+    let count = known.shift_by-count.result in
+    let moved = known.shift-moved.result in
+    let (holds, has_word) = known.word_for-word.ensures.meaning it has in
+    let (counts, has_count) = known.shift_by-count.ensures.meaning (has_after value holds has) in
+    let (moves, has_moved) =
+      moves_down word count
+        (known.shift-moved.ensures.adds (has_after word counts has_word))
+        (known.shift-moved.ensures.meaning (has_after word counts has_word) has_count) in
+    let (makes, has_mask) = known.constant-mask.ensures.meaning (has_any _ moved has_moved) in
+    let (ands, has_own) =
+      known.alu-own.ensures.meaning (has_after moved makes has_moved) has_mask in
+    let pushed : Pushed known.borrow-alu.new known.args.b.new known.below.result known.push.result =
+      record {
+        value = known.push.ensures.value;
+        pushes = known.push.ensures.pushes;
+        keeps = known.push.ensures.keeps;
+      } in
+    let keeps = keeps_then old in
+    ((keeps known.borrow-alu.new known.args.b.new
+          (keeps known.borrow-constant.new known.borrow-alu.new
+            (keeps known.borrow-shift.new known.borrow-constant.new
+              (keeps known.borrow-shift_by.new known.borrow-shift.new
+                (keeps known.borrow-word_for.new known.borrow-shift_by.new holds.0 counts.0)
+                moves.0)
+              makes.0)
+            ands.0)
+          pushed.keeps,
+        looks_up known.args.it word count moved known.constant-mask.result known.alu-own.result _ it
+          (has, has_rest) (has_word, has_moved) holds.1 counts.1 moves.1
+          (rw known.mask_of.ensures.value at makes.1) ands.1
+          (rw known.below.ensures.value at (in_program pushed))),
+      has_the_last (in_program pushed) (has_any _ _ has_own)
+        (inl (rw known.below.ensures.value refl)))
+
+pub fold-lookup-look_up-returns-clause-fine : goal.fold-lookup-look_up-returns-clause-fine-goal
+fold-lookup-look_up-returns-clause-fine known = λ fine it (left, rest).
+    let value = known.args.it.value in
+    let few : known.args.it.scale < 32 = omega only it.scale in
+    let (holds, word) = known.word_for-word.ensures.fine fine it left in
+    let (counts, count) =
+      known.shift_by-count.ensures.fine holds.are_fine (side_stays holds left, (refl, refl), few) in
+    let (moves, moved) =
+      known.shift-moved.ensures.fine counts.are_fine
+        ((side_stays counts word, count), (refl, refl)) in
+    let (makes, mask) = known.constant-mask.ensures.fine moves.are_fine in
+    let (ands, own) =
+      known.alu-own.ensures.fine makes.are_fine ((side_stays makes moved, mask), (refl, refl)) in
+    let still = λ (index : ℕ) (side : IsSide known.args.b.old false index).
+      side_stays ands
+        (side_stays makes (side_stays moves (side_stays counts (side_stays holds side))))
+      in
+    let pushed : Pushed known.borrow-alu.new known.args.b.new known.below.result known.push.result =
+      record {
+        value = known.push.ensures.value;
+        pushes = known.push.ensures.pushes;
+        keeps = known.push.ensures.keeps;
+      } in
+    makes_after holds (makes_after counts (makes_after moves (makes_after makes (makes_after ands (
+      makes_below value known.args.it.rest it.width (it.count, grind_qf)
+        (rw known.below.ensures.value at pushed)
+        ands.are_fine own (still _ rest) (still _ left))))))
+
+pub fold-lookup-word_for-returns-then-count-half-clause-meaning :
+    goal.fold-lookup-word_for-returns-then-count-half-clause-meaning-goal
+fold-lookup-word_for-returns-then-count-half-clause-meaning known = λ _ has.
+    let it = known.args.it in
+    let whole : leb it.count it.half ≡ true = grind_qf only known.if-count-half.is in
+    let (makes, has_first) =
+      known.constant-first.ensures.meaning (has_any _ it.value has) in
+    rw known.end-b
+      ((makes.0, holds_one it.width it.value it.first (word_for it) (λ _. rw whole refl) makes.1),
+        has_first)
+
+pub fold-lookup-word_for-returns-clause-meaning :
+    goal.fold-lookup-word_for-returns-clause-meaning-goal
+fold-lookup-word_for-returns-clause-meaning known = λ is_look_up has.
+    let it = known.args.it in
+    let halved : leb it.count it.half ≡ false = grind_qf only known.if-count-half.is in
+    let (makes, has_first) =
+      known.constant-first.ensures.meaning (has_any _ it.value has) in
+    let (also, has_second) =
+      known.constant-second.ensures.meaning (has_any _ _ has_first) in
+    let pushed : Pushed known.borrow-constant-2.new known.args.b.new known.below.result
+        known.push.result =
+      record {
+        value = known.push.ensures.value;
+        pushes = known.push.ensures.pushes;
+        keeps = known.push.ensures.keeps;
+      } in
+    let keeps = keeps_then known.args.b.old in
+    ((keeps known.borrow-constant-2.new known.args.b.new
+          (keeps known.borrow-constant.new known.borrow-constant-2.new makes.0 also.0) pushed.keeps,
+        rw halved
+          (holds_either it.width it.value it.half it.first it.second (has, has_first)
+            (is_look_up.width, is_look_up.half) makes.1 also.1
+            (rw known.below.ensures.value at (in_program pushed)))),
+      has_the_last (in_program pushed) (has_any _ _ has_second)
+        (inl (rw known.below.ensures.value refl)))
+
+pub fold-lookup-word_for-returns-clause-fine : goal.fold-lookup-word_for-returns-clause-fine-goal
+fold-lookup-word_for-returns-clause-fine known = λ fine is_look_up side.
+    let it = known.args.it in
+    let (makes, first) = known.constant-first.ensures.fine fine in
+    let (also, second) = known.constant-second.ensures.fine makes.are_fine in
+    let pushed : Pushed known.borrow-constant-2.new known.args.b.new known.below.result
+        known.push.result =
+      record {
+        value = known.push.ensures.value;
+        pushes = known.push.ensures.pushes;
+        keeps = known.push.ensures.keeps;
+      } in
+    makes_after makes (
+      makes_after also (
+        makes_below it.value _ is_look_up.width (is_look_up.half, grind_qf)
+          (rw known.below.ensures.value at pushed) also.are_fine (side_stays also first) second
+          (side_stays also (side_stays makes side))))
+
+pub fold-lookup-unpacked-returns : goal.fold-lookup-unpacked-returns-goal
+fold-lookup-unpacked-returns known = λ is_look_up.
+    let it = known.args.it in
+    let word : known.after-if-count-half.word ≡ word_for it known.args.number =
+      grind_qf only known.after-if-count-half.branch in
+    unpacks it known.args.number known.after-if-count-half.word known.shifted-count.result
+      known.byte.result known.shifted_down-moved.result known.folded.result
+      (word, known.ranges-after-if-count-half.word)
+      (known.shifted-count.ensures.value (cc only) (omega only is_look_up.scale))
+      (rw known.low.ensures.value at known.byte.ensures.value)
+      known.shifted_down-moved.ensures.value
+      (rw known.mask_of.ensures.value at known.folded.ensures.value)
+
+pub fold-lookup-gives_all-loop-number-preserved :
+    goal.fold-lookup-gives_all-loop-number-preserved-goal
+fold-lookup-gives_all-loop-number-preserved known =
+    let was = known.loop-number.invariant in
+    let number = known.loop-number.number in
+    loops.ranged_at (number + 1) grind_qf (record {
+      starts = omega;
+      stays = grind_qf;
+      holds = λ is_look_up n below.
+          let (index, positive, leads, bits) = rw known.in-Some.is at known.picked.ensures.value in
+          let same = known.if-picked-unpacked.is ∙ known.unpacked.ensures.value is_look_up in
+          elim (below_or_at n number below) [
+            | inl before ↦ was.holds is_look_up n before
+            | inr last ↦ rw last (index, positive, leads, rw same at bits)
+          ];
+    })
+  where
+    below_or_at : (n m : ℕ) → n < m + 1 → (n < m) ⊎ (n ≡ m)
+    below_or_at _ _ below = grind_qf only below
+
+pub fold-lookup-picked-returns-then-eq : goal.fold-lookup-picked-returns-then-eq-goal
+fold-lookup-picked-returns-then-eq known =
+    let was = known.loop-next.invariant in
+    let is_next = known.next_for-next.ensures.value was.link.condition in
+    let index = known.next_for-next.result in
+    IfSome_weaken known.bits.result known.bits.ensures.value λ _ is_bits.
+      (index, grind_qf only known.if-next-eq0.is, was.back index (ends was.link (sym is_next)),
+        is_bits)
+
+pub fold-lookup-picked-loop-next-preserved : goal.fold-lookup-picked-loop-next-preserved-goal
+fold-lookup-picked-loop-next-preserved known =
+    let was = known.loop-next.invariant in
+    let is_next = known.next_for-next.ensures.value was.link.condition in
+    let op = known.at-link.ensures.op in
+    record {
+      exists = grind_qf only known.at-link.ensures.exists;
+      link = (rw known.if-not-tests_number.is at known.tests_number.ensures.value) refl;
+      back = λ index rest. was.back index (goes was.link (rw is_next at (rw op at rest)));
+    }
+
+pub fold-lookup-keys_of-returns-then-not-is_key_test-clause-meaning :
+    goal.fold-lookup-keys_of-returns-then-not-is_key_test-clause-meaning-goal
+fold-lookup-keys_of-returns-then-not-is_key_test-clause-meaning known =
+    let was = known.loop-next.invariant in
+    let op = known.loop-next.op in
+    let most = known.max.ensures.value in
+    let (covers, above, small) : (known.loop-next.count ≤ known.max.result)
+        × (op.d < known.max.result)
+        × (known.max.result < 2 ^ 31) =
+      grind_qf only (most, was.small, was.tests.1) in
+    let is_so : known.if-x-eq4.next ≡ cond (eqb (op.x % 16) 4) op.b op.a =
+      grind_qf only known.if-x-eq4.branch in
+    let past : (n : ℕ) → known.max.result ≤ n → next op n ≡ known.if-x-eq4.next = λ n later.
+      next_past op n was.tests.0 (omega only (above, later)) ∙ sym is_so in
+    elim known.if-keys-ge5.branch [
+      | inl way ↦
+          rw way.value-is
+            (small,
+              λ n later. was.back n _ (omega only (covers, later)) (ends was.link (past n later)))
+      | inr way ↦ rw way.value-is tt
+    ]
+
+pub fold-lookup-keys_of-loop-next-preserved : goal.fold-lookup-keys_of-loop-next-preserved-goal
+fold-lookup-keys_of-loop-next-preserved known =
+    let was = known.loop-next.invariant in
+    let op = known.loop-next.op in
+    let most = known.max.ensures.value in
+    let (covers, above, small) : (known.loop-next.count ≤ known.max.result)
+        × (op.d < known.max.result)
+        × (known.max.result < 2 ^ 31) =
+      grind_qf only (most, was.small, was.tests.1) in
+    let is_so : known.if-x-eq4.next ≡ cond (eqb (op.x % 16) 4) op.b op.a =
+      grind_qf only known.if-x-eq4.branch in
+    let (link, tests, key) =
+      (rw known.if-not-is_key_test.is at known.is_key_test.ensures.value) refl in
+    record {
+      exists = grind_qf only known.at-link.ensures.exists;
+      link = link;
+      tests = (tests, key);
+      small = small;
+      back = λ n index later rest.
+          let is_next : next op n ≡ known.if-x-eq4.next =
+            next_past op n was.tests.0 (omega only (above, later)) ∙ sym is_so in
+          was.back n index (omega only (covers, later))
+            (goes was.link (rw (← is_next) at (rw known.at-link.ensures.op at rest)));
+    }

@@ -1,0 +1,334 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! A chain of `Select`s that turns small numbers into constants, as one look into a word.
+//!
+//! The constants stand side by side in one word or two, and a shift by the number brings its own
+//! down. A larger number gets what the rest of the chain gives. The words are read back for every
+//! number before they are used, so how they were put together needs no proof.
+
+ghost { from Rattle.flat.specs.Adding use Computes, Has, IsBits };
+ghost { from Rattle.flat.specs.Internal.Existing use GivesExisting, IsIndexed, ValueExists };
+ghost { from Rattle.flat.specs.Internal.Fine use AreFine, AreWords, IsSide, Makes };
+ghost { from Rattle.flat.specs.Internal.Flow use KeepsFlow };
+ghost {
+  from Rattle.flat.specs.Lookups use
+    IsLink, IsLookUp, Leads, Packs, entry, is_below, looked, mask_for, next, numbered, word_for
+};
+ghost { from RattleLemmas.Options use IfSome };
+ghost { from RattleLemmas.Tests use IsTrue };
+
+use crate::builder::Builder;
+use crate::fold;
+use crate::fold::arithmetic;
+use flat_ir::*;
+use limits::{FEWEST_PACKED_KEYS, MAX_PACKED_NUMBERS};
+
+/// What is looked up for each number below `count`.
+#[derive(Clone, Copy)]
+pub struct Packed {
+    /// The word that the chain tests.
+    pub value: Value,
+    pub width: u8,
+    pub count: u32,
+    pub first: u64,
+    /// It has the constants from `half` on, if there are so many.
+    pub second: u64,
+    pub half: u32,
+    /// Each constant has this power of two of bits.
+    pub scale: u8,
+    /// What any other number gives.
+    pub rest: Value,
+}
+
+pub fn look_up(b: &mut Builder, it: Packed) -> Value
+    requires { IsIndexed b.old × ValueExists b.old it.value × ValueExists b.old it.rest }
+    ensures meaning {
+        IsLookUp it
+        → Has b.old it.value
+        → Has b.old it.rest
+        → Computes b.old b.new result (looked it)
+    }
+    ensures fine {
+        AreFine b.old
+        → IsLookUp it
+        → AreWords b.old it.value it.rest
+        → Makes b.old b.new false result
+    }
+    ensures exists { GivesExisting b.old b.new result }
+    ensures flows { KeepsFlow b.old b.new }
+{
+    let word = word_for(b, it);
+    let count = arithmetic::shift_by(b, SHL, 4, it.value, it.scale);
+    let moved = arithmetic::shift(b, SHR, 8, word, count);
+    let mask = fold::constant(b, mask_of(it.scale));
+    let own = arithmetic::alu(b, AND, 4, moved, mask);
+    b.push(below(it, it.count, own, it.rest))
+}
+
+fn word_for(b: &mut Builder, it: Packed) -> Value
+    requires { IsIndexed b.old × ValueExists b.old it.value }
+    ensures meaning {
+        IsLookUp it
+        → Has b.old it.value
+        → Computes b.old b.new result (numbered it.width it.value (word_for it))
+    }
+    ensures fine {
+        AreFine b.old → IsLookUp it → IsSide b.old false it.value → Makes b.old b.new false result
+    }
+    ensures exists { GivesExisting b.old b.new result }
+    ensures flows { KeepsFlow b.old b.new }
+{
+    let first = fold::constant(b, it.first);
+    if it.count <= it.half {
+        return first;
+    }
+    let second = fold::constant(b, it.second);
+    b.push(below(it, it.half, first, second))
+}
+
+/// The first if the number is below this one.
+#[inline(always)]
+fn below(it: Packed, limit: u32, first: Value, second: Value) -> Op
+    ensures { result ≡ is_below it.width it.value limit first second }
+{
+    Op {
+        c: it.value,
+        d: limit,
+        ..op(
+            Kind::Select,
+            it.width,
+            16 * C_WITH_D + BELOW,
+            8,
+            first,
+            second,
+        )
+    }
+}
+
+#[inline(always)]
+fn mask_of(scale: u8) -> u64
+    ensures { result ≡ mask_for scale }
+{
+    match scale {
+        1 => 3,
+        2 => 15,
+        _ => 255,
+    }
+}
+
+/// What the look into the words gives for a number.
+fn unpacked(it: Packed, number: u32) -> u64
+    ensures { IsLookUp it → result ≡ entry it number }
+{
+    let word = if it.count <= it.half || number < it.half {
+        it.first
+    } else {
+        it.second
+    };
+    let count = arithmetic::shifted(SHL, 4, number as u64, it.scale);
+    let moved = shifted_down(word, byte(low(count)));
+    arithmetic::folded(AND, 4, moved, mask_of(it.scale))
+}
+
+/// The words for this chain, if it is long enough and they give what it does.
+pub fn packed(b: &Builder, first: Op) -> Option<Packed>
+    requires { IsIndexed b.now × ValueExists b.now first.a × ValueExists b.now first.b }
+    ensures meaning { IfSome result λ it. Packs it b.now first }
+    ensures exists { IfSome result λ it. ValueExists b.now it.rest }
+{
+    if !is_key_test(first, first) {
+        return None;
+    }
+    let (count, rest) = keys_of(b, first)?;
+    let scale = scale_for(b, first, count)?;
+    let half = 64 >> scale;
+    if count > 2 * half {
+        return None;
+    }
+    let it = Packed {
+        value: first.c,
+        width: first.width,
+        count,
+        first: word_of(b, first, 0, count.min(half), scale),
+        second: word_of(b, first, half, count, scale),
+        half,
+        scale,
+        rest,
+    };
+    if gives_all(b, first, it) {
+        Some(it)
+    } else {
+        None
+    }
+}
+
+/// How many bits the largest constant needs, as a power of two.
+fn scale_for(b: &Builder, first: Op, count: u32) -> Option<u8>
+    requires { IsIndexed b.now × ValueExists b.now first.a × ValueExists b.now first.b }
+    requires link { IsLink first first }
+    ensures { IfSome result λ scale. (0 < scale) × (scale < 4) }
+{
+    let mut most = 0;
+    for number in 0..count {
+        most = most.max(picked(b, first, number)?);
+    }
+    if most < 4 {
+        Some(1)
+    } else if most < 16 {
+        Some(2)
+    } else if most < 256 {
+        Some(3)
+    } else {
+        None
+    }
+}
+
+/// The constants for the numbers from `start` up to `end`.
+fn word_of(b: &Builder, first: Op, start: u32, end: u32, scale: u8) -> u64
+    requires { IsIndexed b.now × ValueExists b.now first.a × ValueExists b.now first.b }
+    requires link { IsLink first first }
+{
+    let mut word = 0;
+    for number in start..end {
+        if let Some(own) = picked(b, first, number) {
+            word |= shifted_up(own, byte((number - start) << (scale % 4)));
+        }
+    }
+    word
+}
+
+fn gives_all(b: &Builder, first: Op, it: Packed) -> bool
+    requires { IsIndexed b.now × ValueExists b.now first.a × ValueExists b.now first.b }
+    requires link { IsLink first first }
+    ensures {
+        IsTrue result
+        → IsLookUp it
+        → (n : ℕ)
+        → n < it.count
+        → (index : ℕ) × (0 < index) × Leads b.now.ops first n first index
+        × IsBits b.now index (entry it n)
+    }
+{
+    for number in 0..it.count {
+        match picked(b, first, number) {
+            Some(own) if own == unpacked(it, number) => {}
+            _ => return false,
+        }
+    }
+    true
+}
+
+/// Whether building the function again may put a chain into words.
+pub fn has_long_chain(b: &Builder) -> bool
+    requires { IsIndexed b.now }
+{
+    let (mut last, mut keys) = (marker(Kind::Nothing, 0, 0), 0u32);
+    for position in 0..b.position() {
+        let op = b.at(position);
+        if op.kind == Kind::Select {
+            keys = if !is_key_test(op, op) {
+                0
+            } else if is_key_test(last, op) {
+                keys.saturating_add(1)
+            } else {
+                1
+            };
+            last = op;
+            if keys >= FEWEST_PACKED_KEYS {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// It compares the same word as the first link with a number, both without a sign.
+fn tests_number(first: Op, op: Op) -> bool
+    ensures { IsTrue result → IsLink first op }
+{
+    op.kind == Kind::Select
+        && op.x / 16 == C_WITH_D
+        && matches!(op.x % 16, BELOW..=ABOVE)
+        && op.c == first.c
+        && op.width == first.width
+        && (op.width == 4 || op.width == 8)
+        && op.d < 1 << 31
+}
+
+fn is_key_test(first: Op, op: Op) -> bool
+    ensures {
+        IsTrue result → IsLink first op × ((op.x % 16 ≡ 4) ⊎ (op.x % 16 ≡ 5)) × (op.d < 2 ^ 30)
+    }
+{
+    tests_number(first, op) && matches!(op.x % 16, EQUAL | NOT_EQUAL) && op.d < MAX_PACKED_NUMBERS
+}
+
+/// One more than the largest key of the first links, and the link after them. No number from there
+/// on is a key.
+fn keys_of(b: &Builder, first: Op) -> Option<(u32, Value)>
+    requires { IsIndexed b.now × ValueExists b.now first.a × ValueExists b.now first.b }
+    requires link {
+        IsLink first first × ((first.x % 16 ≡ 4) ⊎ (first.x % 16 ≡ 5)) × (first.d < 2 ^ 30)
+    }
+    ensures meaning {
+        IfSome result
+            λ it. (it.0 < 2 ^ 31) × ((n : ℕ) → it.0 ≤ n → Leads b.now.ops first n first it.1)
+    }
+    ensures exists { IfSome result λ it. ValueExists b.now it.1 }
+{
+    let (mut op, mut before, mut count, mut keys) = (first, b.position(), 0, 0u32);
+    loop {
+        let next = if op.x % 16 == EQUAL { op.b } else { op.a };
+        if next == ANY || next >= before {
+            return None;
+        }
+        (count, keys) = (count.max(op.d + 1), keys.saturating_add(1));
+        let link = b.at(next);
+        if !is_key_test(first, link) {
+            return if keys >= FEWEST_PACKED_KEYS {
+                Some((count, next))
+            } else {
+                None
+            };
+        }
+        (op, before) = (link, next);
+    }
+}
+
+/// The constant that the chain gives for this number.
+fn picked(b: &Builder, first: Op, number: u32) -> Option<u64>
+    requires { IsIndexed b.now × ValueExists b.now first.a × ValueExists b.now first.b }
+    requires link { IsLink first first }
+    ensures {
+        IfSome result λ bits.
+            (index : ℕ) × (0 < index) × Leads b.now.ops first number first index
+            × IsBits b.now index bits
+    }
+{
+    let (mut op, mut before) = (first, b.position());
+    loop {
+        let next = next_for(op, number);
+        if next == ANY || next >= before {
+            return None;
+        }
+        let link = b.at(next);
+        if link.kind == Kind::Constant {
+            return fold::bits(b, next);
+        } else if !tests_number(first, link) {
+            return None;
+        }
+        (op, before) = (link, next);
+    }
+}
+
+#[inline(always)]
+fn next_for(op: Op, number: u32) -> Value
+    ensures { (1 < op.x % 16) × (op.x % 16 < 8) → result ≡ next op number }
+{
+    if holds(op.x % 16, number as u64, op.d as u64) {
+        op.a
+    } else {
+        op.b
+    }
+}

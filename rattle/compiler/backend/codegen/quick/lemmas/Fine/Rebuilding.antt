@@ -488,6 +488,27 @@ mod _ (job : Job) (p : Promoter) (old : Builder) (position : ℕ) (doing : IsDoi
             rw is_it (rw is_it at (job.is_shaped.classes_are_true position))
         true_class _ is_it _ = rw is_it
 
+    -- The operands of a `Select` are words.
+    pub are_chosen :
+        op.kind ≡ Kind.Select
+        → AreWords old copy.a copy.b × IsSide old false copy.c × (side_of job position ≡ false)
+    are_chosen is_it =
+        let sides = sides_as _ is_it in
+        let last = rw is_it at (maps_third matter.c) in
+        ((record {
+          is_there = first.side.is_there;
+          side = grind_qf only (sides, first.side.side, first.any);
+        },
+            record {
+              is_there = second.side.is_there;
+              side = grind_qf only (sides, second.side.side, second.any);
+            }),
+          rw is_it (record {
+            is_there = last.side.is_there;
+            side = grind_qf only (sides, last.side.side, last.any);
+          }),
+          grind_qf only sides)
+
     pub copied_well : (new : Builder) (result : ℕ)
         → Pushed old new copy result
         → (may_be_copied op.kind ≡ true) × (copy.c < 2 ^ 32)

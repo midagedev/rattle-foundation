@@ -29,9 +29,9 @@ from Rattle.flat_rules.specs.Lemmas.Rebuilding.Turning use both_give_up
 from Rattle.flat_rules.specs.Lemmas.Sound use starts_sound
 from Rattle.flat_rules.specs.Lockstep use both_move, source_goes, source_halts
 from Rattle.flat_rules.specs.Rebuilt use
-    Choice, IsRebuilding, Plan, anew, binds, branches, clears_cells, computes, copies, gets,
-    is_mark, jumps, loads, marked, marks, may_be_copied, reads_cells, reads_vector, skips, stores,
-    weaves, writes_cells, writes_vector
+    Choice, IsRebuilding, Plan, anew, binds, branches, chooses, clears_cells, computes, copies,
+    gets, is_mark, jumps, loads, marked, marks, may_be_copied, reads_cells, reads_vector, skips,
+    stores, weaves, writes_cells, writes_vector
 from Rattle.flat_stages.specs.Building use falls_through, stays
 from Rattle.flat_stages.specs.Stages use HidesUnused
 from Rattle.wide_run.specs.Run use ◌⊑◌
@@ -97,6 +97,7 @@ mod _ (it : Case) where
               })
               is_one
         | computes pure stay between on ↦ Computing.computes turn pure stay between on
+        | chooses kind stay between on ↦ Computing.chooses turn kind stay between on
         | weaves fresh kinds stay (found, next, result) gives on ↦
             Copying.weaves turn fresh
               (record {

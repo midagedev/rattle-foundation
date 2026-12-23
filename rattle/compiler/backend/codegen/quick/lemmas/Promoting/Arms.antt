@@ -33,7 +33,7 @@ from Rattle.flat_rules.specs.Lemmas.Giving use
 from Rattle.flat_rules.specs.Lemmas.Pointing use same_word
 from Rattle.flat_rules.specs.Rebuilt use
     Decides, HasWord, Leaps, Matters, Plan, Resolves, Stays, address_in, always, anew, at_run_time,
-    branches, computes, copies, copies_third, gets, if_so, jumps, keeps_second, marks,
+    branches, chooses, computes, copies, copies_third, gets, if_so, jumps, keeps_second, marks,
     may_be_copied, never, weaves as weaves_rebuilt
 from Rattle.flat_stages.specs.Building use Extends, falls_through, is_pure, result_of, the_value_as
 from RattleFunction.Proofs.Blocks use any_at, by_test
@@ -705,6 +705,34 @@ mod _ (job : Job) (values : List ℕ) (old new : Builder) (position result : ℕ
           computes pure (a, b)
             (rw (seen.from, seen.to, seen.value, side, is_copy whole plan seen, plainly,
                 (operands_seen plan seen).1)
+              (gives_between old new whole yields (ending.is_end.is_shaped, ending.is_end.begins)))
+            (seen.goes_on ∙ rw keeps due.is_reached)
+
+  pub again_chosen :
+      op.kind ≡ Kind.Select
+      → (let copy = copy_of values op x y in
+        Has old x
+        → Has old y
+        → Has old copy.c
+        → Finds old new (the_value_as false result) (result_of copy) × Has new result)
+      → Goal
+  again_chosen kind finds =
+      let matter = all_matter _ kind (cc only, cc only, cc only) in
+      let (_, _, third_one) = Again.are_operands job values old new position result due in
+      let has_third =
+        Again.has_operand job values old new position result due (third op) third_one
+          (matter.c, due.are_there.2) in
+      let ((keeps, yields), has) =
+        finds (have matter).0 (have matter).1 (rw kind (rw kind at has_third)) in
+      Again.again_quietly job values old new position result due keeps yields.extends (λ _ _. has)
+        (λ _. elim [
+          | inl constant ↦ cc only (constant, kind)
+          | inr frame ↦ cc only (frame, kind)
+        ])
+        λ whole ending plan seen _.
+          let (a, b, c) = stay matter whole plan seen in
+          chooses kind (a, b, rw kind at c)
+            (rw (seen.from, seen.to, seen.value, is_copy whole plan seen)
               (gives_between old new whole yields (ending.is_end.is_shaped, ending.is_end.begins)))
             (seen.goes_on ∙ rw keeps due.is_reached)
 

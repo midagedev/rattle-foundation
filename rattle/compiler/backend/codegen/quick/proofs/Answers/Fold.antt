@@ -6,6 +6,7 @@ mod Fold {𝓁} ⦃this_target : ThisTarget⦄ where
 pub mod Weaves
 pub mod Storage
 pub mod Selects
+pub mod Lookup
 pub mod Ranges
 pub mod Vectors
 pub mod Overflow

@@ -1,0 +1,509 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- A look into a word gives what a chain of `Select`s does.
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.flat.specs.Adding use Computes, Does, Finds, Folds, Has, always, ideal, the_word
+from Rattle.flat.specs.Internal.Fine use AreFine, IsSide, Makes
+from Rattle.flat.specs.Lemmas.Fine.Adding use first_of, makes_of_three, second_of, sides_of
+from Rattle.flat.specs.Lemmas.Folds.Arithmetic use is_alu, low_number, the_alu
+from Rattle.flat.specs.Lemmas.Folds.Keeping use Pushed
+from Rattle.flat.specs.Lemmas.Folds.Shifting use is_shift_by, the_shift
+from Rattle.flat.specs.Lemmas.Folds.Testing use any_width
+from Rattle.flat.specs.Lemmas.Passes.Picking.Numbers use has_answer, numbers_pick, selected
+from Rattle.flat.specs.Lookups use
+    IsLink, IsLookUp, IsWordWide, Leads, Packs, ends, entry, goes, is_below, looked, mask_for, next,
+    numbered, passes, taken, word_for
+from Rattle.flat.specs.View use program_of
+from Rattle.flat.types use builder-Builder as Builder, fold-lookup-Packed as Packed
+from Rattle.flat_ir.specs.Lemmas.Equations use pick_result, shift_result
+from Rattle.flat_ir.specs.Meaning use State, left_number, number, picks, word
+from Rattle.flat_ir.specs.Operators use alu_of, is_width, shift_of, widened, width_of, words_test
+from Rattle.flat_ir.specs.Program use Program
+from Rattle.flat_ir.specs.Words use Word, plain
+from Rattle.flat_ir.types use Kind, Op
+from Rattle.flat_rules.specs.Lemmas.Giving use
+    At, Pushes, Scene, has_any, still_has, yields_less, yields_then, yields_word
+from Rattle.flat_rules.specs.Lemmas.Operands use
+    constant_value, has_operands, is_earlier, is_not_any, number_at, number_found,
+    pure_result, result, same_number, same_word_at, value_of_word, word_at
+from Rattle.flat_rules.specs.Lemmas.Pointing use more_still, same_word
+from Rattle.flat_stages.specs.Building use HasValue, Reading, Yields, result_of
+from Rattle.mid.specs.Ops use bin, compare
+from Rattle.mid.types use BinOp
+from RattleFunction.Proofs.Blocks use by_test
+from RattleLanguage.Options use ◌>>=◌
+from RattleLanguage.Proofs.Options use bind_found
+from RattleLemmas.Widths use w32, w64
+from native.Bool use eqb, ltb
+from native.Nat use mod-eq_of_lt
+from std.Bool use Bool, cond, false, true
+from std.List use List
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use none, some, some-injective
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- ## One link
+
+small_is_itself : (width d : ℕ) → IsWordWide width → d < 2 ^ 31 → widened d % 256 ^ width ≡ d
+small_is_itself _ d (inl four) small =
+    let same : widened d ≡ d = grind_qf only small in
+    rw (four, same) (mod-eq_of_lt (omega only small))
+small_is_itself _ d (inr eight) small =
+    let same : widened d ≡ d = grind_qf only small in
+    rw (eight, same) (mod-eq_of_lt (omega only small))
+
+passes_as : (op : Op) (n : ℕ)
+    → (1 < op.x % 16) × (op.x % 16 < 8)
+    → words_test (op.x % 16) (width_of op.width) n op.d ≡ some (passes op n)
+passes_as op n (late, early) =
+    let (holds, is_so) = has_answer (op.x % 16) w64 n op.d (grind_qf only (late, early)) in
+    any_width (op.x % 16) 8 op.width n op.d (passes op n) (late, omega only early)
+      (is_so ∙ ap some (rw is_so refl))
+
+mod _ {it : Scene} {now : State} {first op : Op} (link : IsLink first op) where
+  abbrev its_width : is_width op.width ≡ true
+  its_width = elim link.width.1 [ inl four ↦ rw four refl | inr eight ↦ rw eight refl ]
+
+  link_takes : (n : ℕ)
+      → number_at it now op.width op.c ≡ some n
+      → result it now op ≡ word_at it now (next op n)
+  link_takes n has =
+      selected it.whole it.placement it.symbol now op link.kind (passes op n) (
+        numbers_pick it.whole it.placement it.symbol now op n op.d (passes op n)
+          (λ none. grind_qf only (link.form, none), its_width)
+          (rw link.form has,
+            inl (link.form, sym (small_is_itself op.width op.d link.width.1 link.small)))
+          (passes_as op n link.condition))
+
+  link_reads : (found : Word)
+      → result it now op ≡ some found
+      → (n : ℕ) × (number_at it now op.width op.c ≡ some n)
+  link_reads found is_found =
+      let compares : eqb op.x 0 ≡ false = grind_qf only link.form in
+      let (_, picked, _) =
+        bind_found (picks it.whole it.placement now op) _
+          (sym (pick_result it.whole it.placement now it.symbol op link.kind) ∙ is_found) in
+      let (n, has, _) =
+        bind_found (left_number it.whole it.placement now op) _ (rw (compares, its_width) at picked)
+        in
+      (n, rw link.form at has)
+
+-- ## The chain
+
+link_of : {ops : List Op} {first op : Op} {n index : ℕ}
+    → Leads ops first n op index
+    → IsLink first op
+link_of (ends link _) = link
+link_of (goes link _) = link
+
+either_operand : (P : ℕ → Type 0) (op : Op) (n : ℕ) → P op.a × P op.b → P (next op n)
+either_operand P op n both =
+    by_test (passes op n) (λ is. rw is both.0) λ is. rw is both.1
+
+mod _ {it : Scene} {part : Program} {now : State} (at : At it part now) (first : Op) (n : ℕ)
+    (has_number : number_at it now first.width first.c ≡ some n) where
+  leads_to : {op : Op} {index : ℕ} (found : Word)
+      → HasValue part op.a × HasValue part op.b
+      → Leads part.ops first n op index
+      → result it now op ≡ some found
+      → word_at it now index ≡ some found
+  leads_to {op} found _ (ends link is_next) is_found =
+      rw is_next at
+        (sym (link_takes {it = it} link n (rw (link.value, link.width.0) has_number)) ∙ is_found)
+  leads_to {op} found both (goes link rest) is_found =
+      let later = next op n in
+      let has = either_operand (HasValue part) op n both in
+      let kind = (link_of rest).kind in
+      let is_word =
+        sym (link_takes {it = it} link n (rw (link.value, link.width.0) has_number)) ∙ is_found in
+      leads_to found (has_operands part later has (rw kind)) rest
+        (pure_result it at later has found (rw kind) (value_of_word it now later found is_word))
+
+pub leads_exist : {b : Builder} (fine : AreFine b) (first : Op) (n : ℕ) {op : Op} {index : ℕ}
+    → IsSide b false op.a × IsSide b false op.b
+    → Leads b.ops first n op index
+    → IsSide b false index
+leads_exist {b} _ _ n {op} both (ends _ is_next) =
+    rw is_next at (either_operand (IsSide b false) op n both)
+leads_exist {b} fine first n {op} both (goes _ rest) =
+    let later = next op n in
+    let side = either_operand (IsSide b false) op n both in
+    let kind = (link_of rest).kind in
+    let other : ¬ (Kind.Select ≡ Kind.Constant) = λ never. cc only never in
+    let sides = sides_of b fine later side.is_there Kind.Select kind other in
+    leads_exist fine first n
+      (first_of b fine later side.is_there Kind.Select kind other false (grind_qf only sides),
+        second_of b fine later side.is_there Kind.Select kind other false (grind_qf only sides))
+      rest
+
+leads_has : {b : Builder} (first : Op) {n : ℕ} {own : Op} {index : ℕ}
+    → Has b own.a × Has b own.b
+    → Leads b.ops first n own index
+    → Has b index
+leads_has {b} _ {n} {own} both (ends _ is_next) = rw is_next at (either_operand (Has b) own n both)
+leads_has {b} first {n} {own} both (goes _ rest) =
+    let later = next own n in
+    leads_has {b = b} first
+      (has_operands (program_of b) later (either_operand (Has b) own n both)
+        (rw (link_of rest).kind))
+      rest
+
+-- What the look takes is there, as the chain is.
+pub rest_has : {b : Builder} (it : Packed) (op : Op)
+    → Packs it b op
+    → Has b op.a × Has b op.b
+    → Has b it.rest
+rest_has {b} it op packs has = leads_has {b = b} op has (packs.others it.count (omega only))
+
+pub rest_is_there : {b : Builder} (it : Packed) (op : Op)
+    → AreFine b
+    → Packs it b op
+    → IsSide b false op.a × IsSide b false op.b
+    → IsSide b false it.rest
+rest_is_there it op fine packs sides =
+    leads_exist fine op it.count sides (packs.others it.count (omega only))
+
+-- The look gives what the chain does.
+pub looks_alike : {old new : Builder} {given : Reading} (it : Packed) (op : Op)
+    → Packs it old op
+    → Has old op.a × Has old op.b
+    → Finds old new given (looked it)
+    → Finds old new given (result_of op)
+looks_alike {old} {given = given} it op packs has (keeps, looks) = (keeps,
+    yields_less _ looks λ scene now less here is_wanted.
+      let (n, has_n) = link_reads {it = scene} packs.link less is_wanted in
+      let is_n : number_at scene now it.width it.value ≡ some n =
+        rw (packs.value.0, packs.value.1) has_n in
+      by_test (ltb n it.count)
+        (λ early.
+          let (index, positive, leads, is_bits) = packs.each n (grind_qf only early) in
+          let (kind, bits) = is_bits in
+          let is_word = leads_to here op n has_n less has leads is_wanted in
+          let there = leads_has {b = old} op has leads in
+          (plain (entry it n), rw (is_n, early) refl,
+            let same =
+              some-injective _ _
+                (sym (value_of_word scene now index less is_word)
+                  ∙ constant_value scene here index there kind positive) in
+            rw (same, bits) (same_word _)))
+        λ late.
+          (less,
+            rw (is_n, late)
+              (leads_to here op n has_n less has (packs.others n (grind_qf only late)) is_wanted),
+            same_word less))
+
+-- ## The look
+
+abbrev pub with_word : (width index held : ℕ) → (ℕ → ℕ → ℕ) → Reading
+with_word width index held f program placement _ now =
+    number program placement now width index >>= λ n.
+    number program placement now 8 held >>= λ own. some (plain (f n own))
+
+-- The shift by a value is known only where there is one, and it is, wherever the count is found.
+abbrev pub moved_down : (held count : ℕ) → Reading
+moved_down held count program placement symbol now =
+    cond (eqb count 0) none (the_shift 8 5 held count 0 program placement symbol now)
+
+is_moved : (it : Scene) (now : State) (held count own by : ℕ)
+    → eqb count 0 ≡ false
+    → number_at it now 8 held ≡ some own
+    → number_at it now 1 count ≡ some by
+    → result it now (ideal Kind.Shift 8 5 held count 0) ≡ some (plain (bin BinOp.Shr w64 own by))
+is_moved it now held count own by later has_own has_by =
+    let is_so : result it now (ideal Kind.Shift 8 5 held count 0)
+        ≡ (number_at it now 8 held >>= λ n.
+            cond (eqb count 0) (some 0) (number_at it now 1 count) >>= λ m.
+            some (plain (bin BinOp.Shr w64 n m))) =
+      shift_result it.whole it.placement now it.symbol (ideal Kind.Shift 8 5 held count 0) refl
+      ∙ rw later refl in
+    is_so ∙ rw (has_own, has_by, later) refl
+
+pub moves_down : {old new : Builder} {result : ℕ} (held count : ℕ)
+    → Computes old new result (λ _ _ _ _. none)
+    → (0 < count → Does old new result Kind.Shift 8 5 held count 0)
+    → Computes old new result (moved_down held count)
+moves_down held count adds moves =
+    by_test (eqb count 0) (λ none. rw none adds)
+      λ some. rw some (moves (grind_qf only some))
+
+abbrev moving : (held count : ℕ) → (ℕ → ℕ) → Reading
+moving held count f program placement _ now = number program placement now 8 held >>= λ own.
+    number program placement now 1 count >>= λ by.
+    some (plain (f (bin BinOp.Shr w64 own by % 2 ^ 32)))
+
+-- The same as `cond`, where a word is held for the first.
+abbrev pub branching : (width index limit one other : ℕ) → Reading
+branching width index limit one other program placement _ now =
+    number program placement now width index >>= λ n.
+    cond (ltb n limit) (word program placement now one) (word program placement now other)
+
+mod _ {old middle new : Program} {given : Reading} where
+  then_masked : (moved mask bits : ℕ)
+      → HasValue old moved
+      → Yields old middle (the_word mask) (always (plain bits))
+      → Yields middle new given (the_alu 4 4 moved mask)
+      → Yields old new given (numbered 4 moved λ m. bin BinOp.And w32 m (bits % 2 ^ 32))
+  then_masked moved mask bits has makes ands =
+      yields_then _ makes ands λ it now less here is_wanted.
+      let (m, has_m, same) = bind_found (number_at it now 4 moved) _ is_wanted in
+      (_, refl,
+        λ later found _ adds is_found more. (_,
+          is_alu it later (ideal Kind.Alu 4 4 moved mask 0) refl BinOp.And m (bits % 2 ^ 32) refl
+            (record {
+              is_wide = refl;
+              has_left = same_number it adds moved (is_earlier it here moved has) 4 ∙ has_m;
+              has_right = number_found it later mask 4 none bits found (omega only) is_found more;
+            }),
+          rw (← some-injective _ less same) (same_word _)))
+
+  then_moved : (held count moved : ℕ) (f : ℕ → ℕ)
+      → Yields old middle (the_word moved) (moved_down held count)
+      → Yields middle new given (numbered 4 moved f)
+      → Yields old new given (moving held count f)
+  then_moved held count moved f moves uses = yields_then _ moves uses λ it now less _ is_wanted.
+      let (own, has_own, rest) = bind_found (number_at it now 8 held) _ is_wanted in
+      let (by, has_by, same) = bind_found (number_at it now 1 count) _ rest in
+      let later : eqb count 0 ≡ false =
+        grind_qf only (is_not_any it now count 1 by (omega only) has_by) in
+      (_,
+        rw later (is_moved it now held count own by later has_own has_by),
+        λ later found _ _ is_found more. (plain (f (bin BinOp.Shr w64 own by % 2 ^ 32)),
+          rw (
+            number_found it later moved 4 none (bin BinOp.Shr w64 own by) found (omega only)
+              is_found more)
+            refl,
+          rw (← some-injective _ less same) (same_word _)))
+
+  then_counted : (width index held count scale : ℕ) (f : ℕ → ℕ)
+      → IsWordWide width × (scale < 32)
+      → HasValue old held
+      → Yields old middle (the_word count) (the_shift 4 4 index 0 scale)
+      → Yields middle new given (moving held count f)
+      → Yields old new given
+          (with_word width index held
+            λ n own.
+              f (bin BinOp.Shr w64 own (bin BinOp.Shl w32 (n % 2 ^ 32) scale % 256) % 2 ^ 32))
+  then_counted width index held count scale f (wide, few) has counts uses =
+      yields_then _ counts uses λ it now less here is_wanted.
+        let (n, has_n, rest) = bind_found (number_at it now width index) _ is_wanted in
+        let (own, has_own, same) = bind_found (number_at it now 8 held) _ rest in
+        let low : 4 ≤ width = omega only wide in
+        let (one, is_one, covers) =
+          is_shift_by it now 4 4 index BinOp.Shl (n % 2 ^ 32) scale refl (refl, few)
+            (low_number it now 4 width index n low has_n) in
+        (one, is_one,
+          λ later found _ adds is_found more. (
+            plain (f (bin BinOp.Shr w64 own (bin BinOp.Shl w32 (n % 2 ^ 32) scale % 256) % 2 ^ 32)),
+            rw (same_number it adds held (is_earlier it here held has) 8 ∙ has_own,
+                number_found it later count 1 none (bin BinOp.Shl w32 (n % 2 ^ 32) scale) found
+                  (omega only) is_found (more_still covers more))
+              refl,
+            rw (← some-injective _ less same) (same_word _)))
+
+  then_held : (width index held : ℕ) (f : ℕ → ℕ) (g : ℕ → ℕ → ℕ)
+      → HasValue old index
+      → Yields old middle (the_word held) (numbered width index f)
+      → Yields middle new given (with_word width index held g)
+      → Yields old new given (numbered width index λ n. g n (f n % 2 ^ 64))
+  then_held width index held f g has holds uses =
+      yields_then _ holds uses λ it now less here is_wanted.
+        let (n, has_n, same) = bind_found (number_at it now width index) _ is_wanted in
+        (_, rw has_n refl,
+          λ later found _ adds is_found more. (plain (g n (f n % 2 ^ 64)),
+            rw (same_number it adds index (is_earlier it here index has) width ∙ has_n,
+                number_found it later held 8 none (f n) found (omega only) is_found more)
+              refl,
+            rw (← some-injective _ less same) (same_word _)))
+
+-- ## The choices that the look makes
+
+below_links : (width index limit one other : ℕ)
+    → IsWordWide width × (limit < 2 ^ 31)
+    → let op = is_below width index limit one other in IsLink op op
+below_links _ _ _ _ _ (wide, small) = record {
+  kind = refl;
+  form = refl;
+  condition = (omega only, omega only);
+  value = refl;
+  width = (refl, wide);
+  small = small;
+}
+
+below_passes : (width index limit one other n : ℕ)
+    → passes (is_below width index limit one other) n ≡ ltb n limit
+unfolding compare
+below_passes _ _ _ _ _ _ = refl
+
+mod _ {old new : Program} {result : ℕ} (width index limit one other : ℕ)
+    (pushes : Pushes old new (is_below width index limit one other) result)
+    (wide : IsWordWide width × (limit < 2 ^ 31)) where
+  pub branches :
+      HasValue old index
+      → Yields old new (the_word result) (branching width index limit one other)
+  branches has =
+      yields_word (branching width index limit one other) pushes (has_any old index has) refl
+        λ it now less _ is_wanted.
+          let op = is_below width index limit one other in
+          let (n, has_n, _) = bind_found (number_at it now width index) _ is_wanted in
+          (record {
+            found = less;
+            is_found =
+                link_takes {it = it} (below_links width index limit one other wide) n has_n
+                ∙ rw (below_passes width index limit one other n)
+                    (by_either (ltb n limit) one other (word_at it now)
+                    ∙ rw has_n at is_wanted);
+            has_class = refl;
+            is_more = same_word less;
+          },
+            omega only)
+    where
+      by_either : {A : Type 0} (test : Bool) (first second : ℕ) (f : ℕ → A)
+          → f (cond test first second) ≡ cond test (f first) (f second)
+      by_either true _ _ _ = refl
+      by_either false _ _ _ = refl
+
+-- A choice between two constants.
+pub holds_either : {old middle later new : Program} {one two result : ℕ} (width index half : ℕ)
+    (first second : ℕ)
+    → HasValue old index × HasValue middle one
+    → IsWordWide width × (half < 2 ^ 31)
+    → Yields old middle (the_word one) (always (plain first))
+    → Yields middle later (the_word two) (always (plain second))
+    → Pushes later new (is_below width index half one two) result
+    → Yields old new (the_word result) (numbered width index λ n. cond (ltb n half) first second)
+holds_either {middle = middle} {one = one} {two} width index half first second (has, has_one) wide
+      makes also pushes =
+    yields_then _ makes
+      (yields_then held also
+        (branches width index half one two pushes wide
+          (still_has index also.extends (still_has index makes.extends has)))
+        λ it now less here is_wanted.
+          let (n, has_n, rest) = bind_found (number_at it now width index) _ is_wanted in
+          (_, refl,
+            λ later found _ adds is_found more.
+              let same_n =
+                same_number it adds index
+                    (is_earlier it here index (still_has index makes.extends has)) width
+                ∙ has_n in
+              let same_one = same_word_at it adds one (is_earlier it here one has_one) in
+              by_test (ltb n half)
+                (λ low. (less, rw (same_n, low, same_one) (rw low at rest), same_word less))
+                λ high. (found, rw (same_n, high) is_found,
+                  rw (← some-injective _ less (rw high at rest)) more)))
+      λ it now less here is_wanted.
+        let (n, has_n, same) = bind_found (number_at it now width index) _ is_wanted in
+        (_, refl,
+          λ later found _ adds is_found more.
+            let same_n = same_number it adds index (is_earlier it here index has) width ∙ has_n in
+            by_test (ltb n half)
+              (λ low. (found, rw (same_n, low) is_found,
+                rw (← some-injective _ less same, low) more))
+              λ high. (plain second, rw (same_n, high) refl,
+                rw (← some-injective _ less same, high) (same_word _)))
+  where
+    held : Reading
+    held program placement _ now = number program placement now width index >>= λ n.
+        cond (ltb n half) (word program placement now one) (some (plain second))
+
+-- One constant does for both, if no number is above the first word's.
+pub holds_one : {old new : Program} {given : Reading} (width index bits : ℕ) (f : ℕ → ℕ)
+    → ((n : ℕ) → f n ≡ bits)
+    → Yields old new given (always (plain bits))
+    → Yields old new given (numbered width index f)
+holds_one width index bits f same makes = yields_less _ makes λ it now less _ is_wanted.
+    let (n, _, is) = bind_found (number_at it now width index) _ is_wanted in
+    (_, refl, rw (← some-injective _ less is, same n) (same_word _))
+
+-- The own constant comes from the word, or another value takes its place.
+pub looks_up : {old first second third fourth fifth new : Program} (it : Packed)
+    (held count moved mask own result : ℕ)
+    → IsLookUp it
+    → HasValue old it.value × HasValue old it.rest
+    → HasValue first held × HasValue third moved
+    → Yields old first (the_word held) (numbered it.width it.value (word_for it))
+    → Yields first second (the_word count) (the_shift 4 4 it.value 0 it.scale)
+    → Yields second third (the_word moved) (moved_down held count)
+    → Yields third fourth (the_word mask) (always (plain (mask_for it.scale)))
+    → Yields fourth fifth (the_word own) (the_alu 4 4 moved mask)
+    → Pushes fifth new (is_below it.width it.value it.count own it.rest) result
+    → Yields old new (the_word result) (looked it)
+looks_up {old} {fifth = fifth} it held count moved mask own _ fine (has, has_rest)
+      (has_held, has_moved) holds counts moves makes ands pushes =
+    let few : it.scale < 32 = omega only fine.scale in
+    let kept = λ (m : ℕ). bin BinOp.And w32 m (mask_for it.scale % 2 ^ 32) in
+    let looks : Yields old fifth (the_word own) (numbered it.width it.value (entry it)) =
+      then_held it.width it.value held (word_for it) (taken it) has holds (
+        then_counted it.width it.value held count it.scale kept (fine.width, few) has_held counts (
+          then_moved held count moved kept moves (
+            then_masked moved mask (mask_for it.scale) has_moved makes ands))) in
+    yields_then _ looks
+      (branches it.width it.value it.count own it.rest pushes (fine.width, fine.count)
+        (still_has it.value looks.extends has))
+      λ scene now less here is_wanted.
+        let (n, has_n, rest) = bind_found (number_at scene now it.width it.value) _ is_wanted in
+        (_, rw has_n refl,
+          λ later found _ adds is_found more.
+            let same_n =
+              same_number scene adds it.value (is_earlier scene here it.value has) it.width
+              ∙ has_n in
+            by_test (ltb n it.count)
+              (λ early. (found, rw (same_n, early) is_found,
+                rw (← some-injective _ less (rw early at rest)) more))
+              λ late. (less,
+                rw (same_n, late,
+                    same_word_at scene adds it.rest (is_earlier scene here it.rest has_rest))
+                  (rw late at rest),
+                same_word less))
+
+pub makes_below : {old new : Builder} {result own limit : ℕ} {width : ℕ} (value rest : ℕ)
+    → IsWordWide width
+    → (limit < 2 ^ 31) × (value < 2 ^ 32)
+    → Pushed old new (is_below width value limit own rest) result
+    → AreFine old
+    → IsSide old false own
+    → IsSide old false rest
+    → IsSide old false value
+    → Makes old new false result
+makes_below _ _ wide small pushed fine own rest value =
+    makes_of_three pushed fine false (own.is_there, rest.is_there, value.is_there)
+      (elim wide [
+        | inl four ↦ rw four (grind_qf only small)
+        | inr eight ↦ rw eight (grind_qf only small)
+      ],
+        grind_qf only (own.side, rest.side, value.side), refl)
+      (refl, refl, refl)
+
+-- ## The words, read as they are written
+
+pub unpacks : (it : Packed) (n held count by moved result : ℕ)
+    → (held ≡ word_for it n) × (held < 2 ^ 64)
+    → Folds (shift_of 4) 4 (n % 256 ^ 4) it.scale count
+    → by ≡ count % 2 ^ 32 % 256
+    → moved ≡ held / 2 ^ (by % 64)
+    → Folds (alu_of 4) 4 (moved % 256 ^ 4) (mask_for it.scale % 256 ^ 4) result
+    → result ≡ entry it n
+unfolding bin
+unpacks it n held count by moved result (is_word, fits) counts is_by is_moved masks =
+    let is_count = counts BinOp.Shl refl refl in
+    let is_result = masks BinOp.And refl refl in
+    let low : by ≡ bin BinOp.Shl w32 (n % 2 ^ 32) it.scale % 256 =
+      is_by ∙ mod-mod-of-dvd-256 count ∙ ap (λ m. m % 256) is_count in
+    let whole : word_for it n % 2 ^ 64 ≡ held = rw (← is_word) (mod-eq_of_lt fits) in
+    let down : bin BinOp.Shr w64 held by ≡ moved = sym is_moved in
+    is_result ∙ rw (whole, ← low, down) refl
+  where
+    mod-mod-of-dvd-256 : (m : ℕ) → m % 2 ^ 32 % 256 ≡ m % 256
+    mod-mod-of-dvd-256 _ = omega only
+
+-- A number above the key takes the way on.
+pub next_past : (op : Op) (n : ℕ)
+    → (op.x % 16 ≡ 4) ⊎ (op.x % 16 ≡ 5)
+    → op.d < n
+    → next op n ≡ cond (eqb (op.x % 16) 4) op.b op.a
+unfolding compare
+next_past op n (inl equal) above =
+    let other : eqb n op.d ≡ false = grind_qf only above in rw (equal, other) refl
+next_past op n (inr unequal) above =
+    let other : eqb n op.d ≡ false = grind_qf only above in rw (unequal, other) refl

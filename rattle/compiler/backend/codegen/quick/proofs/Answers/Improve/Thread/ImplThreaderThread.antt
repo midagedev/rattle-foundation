@@ -56,5 +56,6 @@ improve-thread-impl-Threader-thread-returns known =
           refl).1
         known.drop_marked.ensures.value known.borrow-insert-2.new known.insert.ensures.value in
     let (last, counted, indexed, unlinked) = known.run.ensures.betters in
-    bridge.but known.args.self.new
-      (simp known.end-self ((one_after_another improves last, counted, indexed, unlinked), refl))
+    bridge.but known.args.self.new (
+      simp (known.end-self, known.end-b)
+        ((one_after_another improves last, counted, indexed, unlinked), refl))

@@ -1,0 +1,31 @@
+class: true
+class: 1 moves, 0 jumps
+class_long: true
+class_long: 1 moves, 0 jumps
+sixteen: true
+sixteen: 2 moves, 0 jumps
+sixteen_signed: true
+sixteen_signed: 2 moves, 0 jumps
+sixteen_byte: true
+sixteen_byte: 2 moves, 0 jumps
+pairs: true
+pairs: 3 moves, 0 jumps
+backward: true
+backward: 1 moves, 0 jumps
+large_default: true
+large_default: 1 moves, 0 jumps
+class_byte: true
+class_byte: 9 moves, 0 jumps
+four: true
+four: 3 moves, 0 jumps
+sparse: true
+sparse: 8 moves, 0 jumps
+large_constant: true
+large_constant: 7 moves, 0 jumps
+too_many: true
+too_many: 8 moves, 0 jumps
+negative: true
+negative: 7 moves, 0 jumps
+last: true
+last: 2 moves, 0 jumps
+declined: 0

@@ -489,7 +489,25 @@ files:
   - {"path": "rattle/compiler/backend/x86/inst/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/base/memo/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/cli/header/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
-  - {"path": "rattle/compiler/limits/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
+  - {"path": "rattle/compiler/limits/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291); how many keys, numbers and tests a look into a word may have (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/lemmas/Fine/Rebuilding.antt", "change": "edited", "why": "`are_chosen`: the operands of a rebuilt `Select` are words (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/lemmas/Folds.antt", "change": "edited", "why": "It lists `Looking` (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/lemmas/Folds/Testing.antt", "change": "edited", "why": "`any_width` is public, for `Folds/Looking` (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/lemmas/Promoting/Arms.antt", "change": "edited", "why": "`again_chosen`: a `Select` that is computed in another way (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/proofs/Answers/Fold.antt", "change": "edited", "why": "It lists `Lookup` (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/proofs/Answers/Improve/Thread/ImplThreaderThread.antt", "change": "edited", "why": "The proof follows a test at the end of `thread` (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/proofs/Answers/Promote/ImplPromoterAgain.antt", "change": "edited", "why": "A chain of `Select`s may become a look into a word (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/proofs/Invariants.antt", "change": "edited", "why": "It lists the loops of `fold/lookup.rt` (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/proofs/Invariants/Fold.antt", "change": "edited", "why": "It lists `Lookup` (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/rules/lemmas/Rebuilding/Computing.antt", "change": "edited", "why": "`chooses` keeps what the old `Select` gave (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/rules/lemmas/Rebuilding/Following.antt", "change": "edited", "why": "The case of `chooses` (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/rules/specs/Rebuilt.antt", "change": "edited", "why": "`chooses`: a `Select` may be computed in another way (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/specs/Lib.antt", "change": "edited", "why": "It lists `Lookups` (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/src/fold.rt", "change": "edited", "why": "It has the module `lookup` (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/src/improve/thread.rt", "change": "edited", "why": "A function with a long chain of `Select`s on one word is built again (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/src/improve/thread/picks.rt", "change": "edited", "why": "A span that only picks small constants by dense keys may have 64 tests, not 8 (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/src/promote.rt", "change": "edited", "why": "The last `Select` of a chain that picks small constants by dense keys becomes a look into a word (#344)"}
+  - {"path": "rattle/compiler/backend/codegen/quick/README.md", "change": "edited", "why": "What the look into a word does, and its test (#344)"}
   - {"path": "rattle/compiler/limits/optimizing/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/ir/ids_func/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}
   - {"path": "rattle/compiler/backend/codegen/optimizing/ir/image/src/lib.rt", "change": "edited", "why": "Lists `x86_64-windows` beside `x86_64-linux`, so that the crate compiles for Windows (#291)"}

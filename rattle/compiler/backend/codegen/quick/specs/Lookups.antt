@@ -1,0 +1,104 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+-- A chain of `Select`s that all compare one word with a number, and the words that hold what it
+-- gives for small numbers.
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.flat.specs.Adding use IsBits, ideal
+from Rattle.flat.specs.Choices use op_in
+from Rattle.flat.types use builder-Builder as Builder, fold-lookup-Packed as Packed
+from Rattle.flat_ir.specs.Meaning use number, word
+from Rattle.flat_ir.specs.Operators use words_test
+from Rattle.flat_ir.specs.Words use plain
+from Rattle.flat_ir.types use Kind, Op
+from Rattle.flat_stages.specs.Building use Reading
+from Rattle.mid.specs.Ops use bin
+from Rattle.mid.types use BinOp
+from RattleLanguage.Options use ◌>>=◌
+from RattleLemmas.Widths use w32, w64
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, cond, false, ◌||◌
+from std.List use List
+from std.Logic use ◌⊎◌
+from std.Option use none, some
+from std.Path use ◌≡◌
+
+abbrev pub IsWordWide : (width : ℕ) → Type 0
+IsWordWide width = (width ≡ 4) ⊎ (width ≡ 8)
+
+-- It compares the same word as the first link with a number, both without a sign.
+pub record IsLink (first op : Op) : Type 0 where
+  pub kind : op.kind ≡ Kind.Select
+  pub form : op.x / 16 ≡ 1
+  pub condition : (1 < op.x % 16) × (op.x % 16 < 8)
+  pub value : op.c ≡ first.c
+  pub width : (op.width ≡ first.width) × IsWordWide op.width
+  pub small : op.d < 2 ^ 31
+
+-- Whether it holds for this number.
+abbrev pub passes : Op → (n : ℕ) → Bool
+passes op n = elim (words_test (op.x % 16) w64 n op.d) [ some holds ↦ holds | none ↦ false ]
+
+abbrev pub next : Op → (n : ℕ) → ℕ
+next op n = cond (passes op n) op.a op.b
+
+mod _ (ops : List Op) (first : Op) (n : ℕ) where
+  -- The chain from here gives this value for the number.
+  pub data Leads : (op : Op) (index : ℕ) → Type 0 where
+    ends : {op : Op} {index : ℕ} → IsLink first op → next op n ≡ index → Leads op index
+    goes : {op : Op} {index : ℕ}
+        → IsLink first op
+        → Leads (op_in ops (next op n)) index
+        → Leads op index
+
+-- ## The words
+
+abbrev pub numbered : (width index : ℕ) → (ℕ → ℕ) → Reading
+numbered width index f program placement _ now =
+    number program placement now width index >>= λ n. some (plain (f n))
+
+-- It takes `one` if the number is below the limit.
+abbrev pub is_below : (width index limit one other : ℕ) → Op
+is_below width index limit one other =
+    record (ideal Kind.Select width 18 one other limit) { class = 8; c = index }
+
+abbrev pub mask_for : (scale : ℕ) → ℕ
+mask_for scale = cond (eqb scale 1) 3 (cond (eqb scale 2) 15 255)
+
+mod _ (it : Packed) where
+  abbrev pub word_for : (n : ℕ) → ℕ
+  word_for n = cond (leb it.count it.half || ltb n it.half) it.first it.second
+
+  -- How far the word moves down.
+  abbrev pub shift_for : (n : ℕ) → ℕ
+  shift_for n = bin BinOp.Shl w32 (n % 2 ^ 32) it.scale % 256
+
+  abbrev pub taken : (n word : ℕ) → ℕ
+  taken n word =
+      bin BinOp.And w32 (bin BinOp.Shr w64 word (shift_for n) % 2 ^ 32)
+        (mask_for it.scale % 2 ^ 32)
+
+  -- What they give for the number.
+  abbrev pub entry : (n : ℕ) → ℕ
+  entry n = taken n (word_for n % 2 ^ 64)
+
+  pub record IsLookUp : Type 0 where
+    pub width : IsWordWide it.width
+    pub scale : (0 < it.scale) × (it.scale < 4)
+    pub count : it.count < 2 ^ 31
+    pub half : it.half < 2 ^ 31
+
+  abbrev pub looked : Reading
+  looked program placement _ now = number program placement now it.width it.value >>= λ n.
+      cond (ltb n it.count) (some (plain (entry n))) (word program placement now it.rest)
+
+  -- They give what the chain does, and it gives `rest` for any larger number.
+  pub record Packs (b : Builder) (first : Op) : Type 0 where
+    pub is_look_up : IsLookUp
+    pub value : (it.value ≡ first.c) × (it.width ≡ first.width)
+    pub link : IsLink first first
+    pub each : (n : ℕ)
+        → n < it.count
+        → (index : ℕ) × (0 < index) × Leads b.ops first n first index × IsBits b index (entry n)
+    pub others : (n : ℕ) → it.count ≤ n → Leads b.ops first n first it.rest

@@ -44,7 +44,7 @@ use crate::cells::{
     Cells, clear_cells, join_cells, has_place, may_peek, read_part, read_vector, split_cells,
     write_cells, write_vector,
 };
-use crate::fold::{Address, address, alike, arithmetic, bytes, vectors, weaves, widened};
+use crate::fold::{Address, address, alike, arithmetic, bytes, lookup, vectors, weaves, widened};
 use crate::table::Table;
 use flat_ir::*;
 use limits::MAX_FLAT_PROMOTED_BYTES;
@@ -370,15 +370,36 @@ impl Promoter {
             Kind::Return | Kind::Unreachable => b.stop(new),
             Kind::Call if old.x == FOR_GOOD => b.stop(new),
             Kind::Select | Kind::FloatMulAdd | Kind::DivideLong | Kind::Carry | Kind::Atomic => {
-                return b.push(Op {
+                let whole = Op {
                     c: self.value(old.c),
                     ..new
-                });
+                };
+                if old.kind == Kind::Select
+                    && self.ends_chain(position)
+                    && let Some(it) = lookup::packed(b, whole)
+                {
+                    return lookup::look_up(b, it);
+                }
+                return b.push(whole);
             }
             Kind::SetLane => return b.push(weaves::or_woven(b, new)),
             _ => return b.push(new),
         }
         ANY
+    }
+
+    /// The next operation isn't one more `Select` around this one.
+    #[inline(always)]
+    fn ends_chain(&self, position: u32) -> bool {
+        for at in position.saturating_add(1)..self.source.len() {
+            let next = self.source.item(at);
+            match next.kind {
+                Kind::Nothing | Kind::Constant => {}
+                Kind::Select => return next.a != position && next.b != position,
+                _ => return true,
+            }
+        }
+        true
     }
 
     #[inline(always)]

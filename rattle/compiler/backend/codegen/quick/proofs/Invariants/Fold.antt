@@ -3,4 +3,5 @@
 
 pub mod Bytes
 pub mod Choices
+pub mod Lookup
 pub mod Weaves

@@ -76,7 +76,7 @@ same_signed width n is_it =
       (λ small. grind_qf only small) width is_it
 
 -- Only a signed test looks at the width.
-any_width : (condition width other left right : ℕ) (holds : Bool)
+pub any_width : (condition width other left right : ℕ) (holds : Bool)
     → (1 < condition) × (condition < 12)
     → words_test condition (width_of width) left right ≡ some holds
     → words_test condition (width_of other) left right ≡ some holds

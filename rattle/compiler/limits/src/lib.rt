@@ -727,6 +727,18 @@ pub const MAX_PICK_STEPS: u32 = 192;
 /// How many such branches it replaces together.
 pub const MAX_PICK_TESTS: u32 = 8;
 
+/// How many tests for one number may go into words that hold a constant for each number.
+pub const MAX_PACKED_TESTS: u32 = 64;
+
+/// Fewer tests for one number stay a chain of choices.
+pub const FEWEST_PACKED_KEYS: u32 = 5;
+
+/// A chain of so many tests is worth as much as so many ways around tests.
+pub const WAYS_PER_CHAIN: u32 = 2;
+
+/// Two words have constants for no more numbers than this.
+pub const MAX_PACKED_NUMBERS: u32 = 64;
+
 /// How many operations in their arms may then run for nothing.
 pub const MAX_PICK_COPIES: u32 = 4;
 

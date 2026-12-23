@@ -81,6 +81,8 @@ pub from Rattle.flat.crate.invariants.Fold.Bytes {𝓁} use fold-bytes-innermost
 pub from Rattle.flat.crate.invariants.Fold.Choices {𝓁} use
     fold-choices-add_links, fold-choices-ascend, fold-choices-is_chain, fold-choices-keys_of,
     fold-choices-place_of
+pub from Rattle.flat.crate.invariants.Fold.Lookup {𝓁} use
+    fold-lookup-gives_all, fold-lookup-keys_of, fold-lookup-picked
 pub from Rattle.flat.crate.invariants.Fold.Weaves {𝓁} use fold-weaves-has_bytes, fold-weaves-origin
 pub from Rattle.flat.crate.invariants.FromCode.Arrivals {𝓁} use from_code-arrivals-first_turn
 pub from Rattle.flat.crate.invariants.FromCode.Arrivals.HasLarge {𝓁} use

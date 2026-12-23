@@ -1,0 +1,52 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod Lookup {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌%◌, ◌<◌, ◌^◌, ◌≤◌
+use Rattle.flat.crate.given {𝓁} as goal
+from Rattle.flat.specs.Adding use IsBits
+from Rattle.flat.specs.Internal.Existing use ValueExists
+from Rattle.flat.specs.Lookups use IsLink, IsLookUp, Leads, entry
+use Rattle.goal_lemmas.specs.Loops as loops
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+
+abbrev pub fold-lookup-gives_all : goal.fold-lookup-gives_all-given {0}
+fold-lookup-gives_all = record {
+  loop-number = λ now.
+      loops.Ranged now.number-initial
+        (λ at. now.number-initial ≤ now.number-end → at ≤ now.number-end) now.number
+        λ number-at.
+          IsLookUp now.args.it
+          → (n : ℕ)
+          → n < number-at
+          → (index : ℕ) × (0 < index)
+            × Leads now.args.b.now.ops now.args.first n now.args.first index
+            × IsBits now.args.b.now index (entry now.args.it n);
+}
+
+abbrev pub fold-lookup-keys_of : goal.fold-lookup-keys_of-given {0}
+fold-lookup-keys_of = record {
+  loop-next = λ now. record {
+    exists : ValueExists now.args.b.now now.op.a × ValueExists now.args.b.now now.op.b;
+    link : IsLink now.args.first now.op;
+    tests : ((now.op.x % 16 ≡ 4) ⊎ (now.op.x % 16 ≡ 5)) × (now.op.d < 2 ^ 30);
+    small : now.count < 2 ^ 31;
+    back : (n index : ℕ)
+        → now.count ≤ n
+        → Leads now.args.b.now.ops now.args.first n now.op index
+        → Leads now.args.b.now.ops now.args.first n now.args.first index;
+  };
+}
+
+abbrev pub fold-lookup-picked : goal.fold-lookup-picked-given {0}
+fold-lookup-picked = record {
+  loop-next = λ now. record {
+    exists : ValueExists now.args.b.now now.op.a × ValueExists now.args.b.now now.op.b;
+    link : IsLink now.args.first now.op;
+    back : (index : ℕ)
+        → Leads now.args.b.now.ops now.args.first now.args.number now.op index
+        → Leads now.args.b.now.ops now.args.first now.args.number now.args.first index;
+  };
+}

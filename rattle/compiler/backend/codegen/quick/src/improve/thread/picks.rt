@@ -26,7 +26,10 @@ use crate::fold::selects::with_test;
 use crate::table::Table;
 use check::{is_copied, is_shown};
 use flat_ir::*;
-use limits::{MAX_PICK_COPIES, MAX_PICK_STEPS, MAX_PICK_TESTS};
+use limits::{
+    ALWAYS_REBUILT, FEWEST_PACKED_KEYS, MAX_PACKED_NUMBERS, MAX_PACKED_TESTS, MAX_PICK_COPIES,
+    MAX_PICK_STEPS, MAX_PICK_TESTS,
+};
 
 /// What stands for an old operation.
 #[derive(Clone, Copy)]
@@ -67,6 +70,8 @@ struct Progress {
     /// Where the latest operation jumps to inside, or `NONE`.
     to: u32,
     tests: u32,
+    /// How many tests it may have.
+    most_tests: u32,
     copies: u32,
     /// The last read of a value that the span computes.
     latest: u32,
@@ -199,6 +204,7 @@ impl Picks {
             reach: span.start,
             to: NONE,
             tests: 0,
+            most_tests: most_tests(b, span),
             copies: 0,
             latest: 0,
         };
@@ -605,7 +611,7 @@ fn advanced(
             ..aimed(b, plan, span, position, progress)?
         }),
         _ if progress.is_set => None,
-        Kind::Branch if progress.tests < MAX_PICK_TESTS => Some(Progress {
+        Kind::Branch if progress.tests < progress.most_tests => Some(Progress {
             tests: progress.tests + 1,
             ..aimed(b, plan, span, position, progress)?
         }),
@@ -621,6 +627,48 @@ fn advanced(
             })
         }
         _ => None,
+    }
+}
+
+/// More than usual, if `fold/lookup.rt` may put what they pick into words as the function is built
+/// again. That takes at least two keys for each five numbers.
+fn most_tests(b: &Builder, span: Span) -> u32
+    requires { IsIndexed b.now × IsSpan b.now span × (length b.now.ops < 2 ^ 31) }
+{
+    if b.position() > ALWAYS_REBUILT {
+        return MAX_PICK_TESTS;
+    }
+    let (first, mut keys, mut others) = (b.at(span.start), 0u32, 0u32);
+    let mut end = 0u32;
+    for position in span.start..b.position() {
+        let op = b.at(position);
+        match op.kind {
+            Kind::Nothing | Kind::Constant | Kind::Jump => {}
+            Kind::Label if op.c == span.out => break,
+            Kind::Label => {}
+            Kind::Set => match fold::bits(b, op.a) {
+                Some(bits) if op.c == span.variable && bits < 256 => {}
+                _ => return MAX_PICK_TESTS,
+            },
+            Kind::Branch => {
+                let number = fold::bits(b, op.b).unwrap_or(u64::MAX);
+                if op.a != first.a || op.width != first.width {
+                    return MAX_PICK_TESTS;
+                } else if matches!(op.x, EQUAL | NOT_EQUAL) && number < MAX_PACKED_NUMBERS as u64 {
+                    (keys, end) = (keys.saturating_add(1), end.max(low(number) + 1));
+                } else {
+                    others = others.saturating_add(1);
+                }
+            }
+            Kind::Compare if op.a == first.a => {}
+            _ => return MAX_PICK_TESTS,
+        }
+    }
+    let is_dense = end.saturating_mul(2) <= keys.saturating_mul(5);
+    if keys >= FEWEST_PACKED_KEYS && others <= MAX_PICK_TESTS && is_dense {
+        MAX_PACKED_TESTS
+    } else {
+        MAX_PICK_TESTS
     }
 }
 

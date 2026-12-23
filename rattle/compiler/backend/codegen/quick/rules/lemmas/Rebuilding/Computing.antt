@@ -18,7 +18,7 @@ from Rattle.flat_rules.specs.Knowing use IsKnown
 from Rattle.flat_rules.specs.Lemmas.Bytes use more_than_unknown
 from Rattle.flat_rules.specs.Lemmas.More use
     HasMoreAs, IsMoreAs, StandsFor, StandsWhole, both, computed_more, holds, number_more,
-    number_side, short_as, word_as
+    number_side, selected_more, short_as, word_as
 from Rattle.flat_rules.specs.Lemmas.Moving use
     Alone, IsLight, is_light, looks, moves_alone, slips, stops
 use Rattle.flat_rules.specs.Lemmas.Rebuilding.Falling
@@ -396,6 +396,49 @@ mod _ {it : Case} {rank : ℕ} {s t : State} (turn : Turn it rank s t) where
       has_two Kind.Carry _ never = absurd (cc only never)
       has_two Kind.Atomic never _ = absurd (cc only never)
       has_two _ _ _ = refl
+
+  pub chooses :
+      here.kind ≡ Kind.Select
+      → IsStaying it here.a × IsStaying it here.b × IsStaying it here.c
+      → GivesBetween it.whole
+          (it.plan.place s.position)
+          (it.plan.place (suc s.position))
+          (the_value_as false (it.plan.value s.position))
+          (result_of renewed)
+      → GoesOn turn
+      → Done turn
+  chooses kind (a, b, c) between on =
+      let other : ¬ (here.kind ≡ Kind.Constant) = λ never. cc only (never, kind) in
+      let class : here.class ≡ 8 =
+        grind_qf only (rw kind at (it.are_shaped.0.classes_are_true s.position)) in
+      let is_word : eqb here.class 16 ≡ false = rw class refl in
+      let is_c : third here ≡ here.c = rw kind refl in
+      let same : renewed ≡ record here {
+        a = it.plan.value here.a;
+        b = it.plan.value here.b;
+        c = it.plan.value here.c;
+      } =
+        rw kind refl in
+      let last =
+        stands it turn.fell.is_alike s.position here.c (Falling.is_later turn other)
+          (inr (inr (sym is_c))) c in
+      let gives_one : gives_value here.kind ≡ true = rw kind refl in
+      let blocks : takes_outgoing here ≡ false = rw kind refl in
+      rw (computing_step it.old it.placement s it.symbol here (rw kind refl)) (
+        then it (computed it.old it.placement s it.symbol here) _ λ less is_less.
+          either it (has_class it.old it.placement s here less) _ _
+            (λ _.
+              let gave = gives it t less between (starts_quiet gives_one blocks) turn.fell.is_fine (
+                rw same
+                  (selected_more it.old it.whole it.placement s t here _ _ here.class
+                    (operand here.a other (inl refl) a) (operand here.b other (inr (inl refl)) b) _
+                    last it.symbol kind less is_less)) in
+              let (more, is_more, has) = gave.has in
+              alone it (given less) gave.ready turn.bound refl gave.slides (turn.fell.is_sound,
+                fell_with gives_one blocks less gave.ready on gave.is_at gave.adds gave.is_fine (
+                  has_as gives_one blocks less gave.ready
+                    (rw is_word (more, is_more, word_as refl has)))))
+            λ _. stuck it)
 
   pub gets :
       (here.kind ≡ Kind.Get) × (it.choice.is_read here.c ≡ true)

@@ -20,6 +20,7 @@ pub mod alike;
 pub mod arithmetic;
 pub mod bytes;
 pub mod choices;
+pub mod lookup;
 mod origins;
 mod overflow;
 mod ranges;

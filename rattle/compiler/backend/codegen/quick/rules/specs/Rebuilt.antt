@@ -283,6 +283,12 @@ mod _ (old : Program) (choice : Choice) where
                 (if_so (keeps_second op (plan.value op.b)) (result_of (anew op)))
             → GoesOn
             → IsRebuilt
+        chooses :
+            op.kind ≡ Kind.Select
+            → Stays op.a × Stays op.b × Stays op.c
+            → GivesBetween whole from to (the_value_as false result) (result_of (anew op))
+            → GoesOn
+            → IsRebuilt
         weaves : (fresh : Op)
             → (op.kind ≡ Kind.SetLane) × (fresh.kind ≡ Kind.SetLane) × (fresh.class ≡ op.class)
             → Stays op.a × Stays op.b × Stays (third op)
